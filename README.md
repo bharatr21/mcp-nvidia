@@ -488,11 +488,7 @@ python_sdk = await mcp_client.read_resource("mcp-nvidia://sdk/python/search_nvid
 from mcp_nvidia_sdk import search_nvidia
 
 # Call directly - no MCP overhead!
-result = await search_nvidia({
-    "query": "CUDA optimization",
-    "max_results_per_domain": 5,
-    "sort_by": "date"
-})
+result = await search_nvidia({"query": "CUDA optimization", "max_results_per_domain": 5, "sort_by": "date"})
 
 # Process with full type safety
 for item in result["results"]:

@@ -133,6 +133,7 @@ EXPANSION_TERM_WEIGHT = 0.5
 BM25_K1 = 1.2
 BM25_B = 0.75
 
+
 def tokenize(text: str) -> list[str]: ...
 def query_term_weights(original_query: str, expanded_query: str) -> dict[str, float]: ...
 def document_tokens(result: Mapping[str, Any]) -> list[str]: ...
@@ -167,6 +168,7 @@ A new pure module, `src/mcp_nvidia/lib/fusion.py`, with no I/O:
 ```python
 RRF_K = 30
 EVIDENCE_FLOOR_TAU: float  # set from eval-script measurement before release
+
 
 def rank_by_score(scores: Sequence[float]) -> list[int]: ...
 def reciprocal_rank_fusion(rankings: Sequence[Sequence[int]], k: int = RRF_K) -> list[int]: ...
@@ -217,9 +219,10 @@ A new module, `src/mcp_nvidia/lib/embeddings.py`:
 ```python
 @dataclass(frozen=True)
 class SemanticRanking:
-    order: list[int] | None              # candidate indices, most similar first
-    similarities: list[float] | None     # cosine similarity per candidate, aligned to the input
-    unavailable: str | None              # reason when order is None
+    order: list[int] | None  # candidate indices, most similar first
+    similarities: list[float] | None  # cosine similarity per candidate, aligned to the input
+    unavailable: str | None  # reason when order is None
+
 
 async def semantic_rank(query: str, results: Sequence[Mapping[str, Any]]) -> SemanticRanking: ...
 ```

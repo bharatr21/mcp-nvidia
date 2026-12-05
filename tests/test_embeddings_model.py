@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("fastembed")
 
-from mcp_nvidia.lib import embeddings  # noqa: E402
+from mcp_nvidia.lib import embeddings  # noqa: E402, RUF100 (E402 needed on older ruff)
 
 
 @pytest.fixture(autouse=True)

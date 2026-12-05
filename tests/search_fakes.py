@@ -66,7 +66,7 @@ def install_fake_search(monkeypatch, pages: dict[str, list[dict[str, str]]] = FA
     from mcp_nvidia.lib import search
 
     async def fake_fetch_ddgs_results(search_query: str, max_results: int) -> list[dict[str, str]]:
-        domain = search_query.split()[0].removeprefix("site:")
+        domain = search_query.split(maxsplit=1)[0].removeprefix("site:")
         if domain == FAILING_DOMAIN:
             raise RuntimeError("simulated search outage")
         return [dict(page) for page in pages.get(domain, [])][:max_results]
