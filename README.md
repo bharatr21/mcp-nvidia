@@ -2,6 +2,8 @@
 
 MCP server to search across NVIDIA blogs and releases to empower LLMs to better answer NVIDIA-specific queries.
 
+[![NVIDIA MCP server](https://mcprush.com/badge/nvidia-mcp/card.svg?theme=light)](https://mcprush.com/to/nvidia-mcp?ref=badge)
+
 > ## ⚠️ Upgrade notice: 1.0.0 is a breaking release
 >
 > The current release line (**0.9.x**) runs on the `mcp` **1.x** SDK and is pinned to
