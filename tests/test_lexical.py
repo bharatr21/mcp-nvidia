@@ -14,7 +14,23 @@ def test_tokenize_splits_punctuation_drops_noise_and_stems():
         "acceler",
         "profil",
         "sdk",
+        "2",
+        "0",
     ]
+
+
+def test_tokenize_keeps_version_and_model_numbers():
+    assert tokenize("CUDA 12.4 on RTX 5090 with Llama 3") == ["cuda", "12", "4", "rtx", "5090", "llama", "3"]
+
+
+def test_numeric_only_query_has_terms():
+    assert query_term_weights("5090", "5090") == {"5090": 1.0}
+
+
+def test_a_numeric_term_adds_lexical_evidence():
+    documents = [tokenize("RTX 5090 launch"), tokenize("RTX 4090 launch")]
+    scores = bm25_scores(documents, query_term_weights("RTX 5090", "RTX 5090"))
+    assert scores[0] > scores[1]
 
 
 def test_expansion_only_terms_weigh_half():

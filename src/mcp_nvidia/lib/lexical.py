@@ -28,10 +28,15 @@ _stem = PorterStemmer().stem
 
 
 def tokenize(text: str) -> list[str]:
-    """Lowercase, split on non-alphanumerics, drop stopwords and noise, and stem."""
+    """Lowercase, split on non-alphanumerics, drop stopwords and noise, and stem.
+
+    Numbers are kept, single digits included, because versions and model numbers
+    ("CUDA 12", "RTX 5090", "Llama 3") are often the most specific part of a query.
+    Single letters are dropped as noise.
+    """
     tokens = []
     for raw in _TOKEN_SPLIT.split(text.lower()):
-        if len(raw) >= 2 and any(char.isalpha() for char in raw) and raw not in STOPWORDS:
+        if (raw.isdigit() or len(raw) >= 2) and raw not in STOPWORDS:
             tokens.append(_stem(raw))
     return tokens
 

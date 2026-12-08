@@ -483,17 +483,25 @@ python_sdk = await mcp_client.read_resource("mcp-nvidia://sdk/python/search_nvid
 
 **Using the Python SDK (Direct Calls):**
 
+<!-- fmt: off -->
+
 ```python
 # Import the generated SDK
 from mcp_nvidia_sdk import search_nvidia
 
 # Call directly - no MCP overhead!
-result = await search_nvidia({"query": "CUDA optimization", "max_results_per_domain": 5, "sort_by": "date"})
+result = await search_nvidia({
+    "query": "CUDA optimization",
+    "max_results_per_domain": 5,
+    "sort_by": "date"
+})
 
 # Process with full type safety
 for item in result["results"]:
     print(f"{item['title']}: {item['url']}")
 ```
+
+<!-- fmt: on -->
 
 **Using the TypeScript SDK (via MCP Client):**
 

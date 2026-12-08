@@ -13,6 +13,7 @@ from typing import Any
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import CallToolResult, Resource, Tool
+from pydantic import AnyUrl
 
 # Import all necessary functions from lib modules
 from mcp_nvidia.lib import (
@@ -632,7 +633,7 @@ async def list_resources() -> list[Resource]:
 
 
 @app.read_resource()
-async def read_resource(uri) -> str:
+async def read_resource(uri: AnyUrl | str) -> str:
     """Read SDK resource by URI.
 
     The SDK hands this handler ``params.uri`` as a pydantic ``AnyUrl``, not a ``str``

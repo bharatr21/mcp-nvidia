@@ -59,6 +59,7 @@ class _ModelState:
     failure: str | None = None
     failed_at: float = 0.0  # time.monotonic() of the failure
     loader: Callable[[], Any] | None = None
+    loading: bool = False  # a worker thread is inside the loader, possibly abandoned after a timeout
     load_task: "asyncio.Task[None] | None" = None
 
 
@@ -105,6 +106,7 @@ def _get_model() -> tuple[Any | None, str | None]:
 
         _state.failure = None
         loader = _state.loader or _default_loader
+        _state.loading = True
         try:
             _state.model = loader()
         except EmbeddingsNotInstalledError:
@@ -118,7 +120,11 @@ def _get_model() -> tuple[Any | None, str | None]:
                 exc,
             )
         else:
+            # A timeout may have been recorded while this load was still running.
+            _state.failure = None
             logger.info("Embedding model loaded")
+        finally:
+            _state.loading = False
         return _state.model, _state.failure
 
 
@@ -141,12 +147,17 @@ async def _model_or_reason() -> tuple[Any | None, str | None]:
     """The loaded model, or why there is none. Waits at most LOAD_GRACE_SECONDS."""
     if _state.model is not None:
         return _state.model, None
-    if _state.failure is not None and not _retry_due():
+    if _state.failure is not None and (not _retry_due() or _state.loading):
+        # Still cooling down, or an abandoned load is still running: starting another
+        # would only queue a thread behind its lock.
         return None, _state.failure
 
     task = _state.load_task
-    if task is None or task.done():
-        task = _state.load_task = asyncio.create_task(_load_in_background())
+    if task is not None and not task.done():
+        # Another search started this load and is waiting out the grace period; do not
+        # add a second wait to every search that arrives while it downloads.
+        return None, MODEL_LOADING
+    task = _state.load_task = asyncio.create_task(_load_in_background())
     try:
         await asyncio.wait_for(asyncio.shield(task), timeout=LOAD_GRACE_SECONDS)
     except asyncio.TimeoutError:  # not the builtin: they are only aliases from Python 3.11
@@ -163,6 +174,7 @@ def _reset_for_tests(loader: Callable[[], Any] | None = None) -> None:
         _state.model = None
         _state.failure = None
         _state.failed_at = 0.0
+        _state.loading = False
         _state.loader = loader
         _state.load_task = None
 

@@ -35,6 +35,8 @@ breaking 1.0.0 release that follows.
   The keyword heuristic and TF-IDF, previously combined in a fixed 70/30 blend, are
   replaced by a single BM25 score (stemmed, with titles weighted above snippets), fused
   with semantic similarity by reciprocal rank fusion when the extra is installed.
+- Numbers in a query now count as search terms, so versions and model numbers such as
+  `CUDA 12` or `RTX 5090` affect ranking. Before, tokens with no letters were dropped.
 - Typo-tolerant fuzzy matching, the phrase bonus and URL term matching no longer affect
   search ranking. `discover_nvidia_content` calls the same search, so its result order
   changes too, and it now filters at `min_relevance_score=30` (was 10).

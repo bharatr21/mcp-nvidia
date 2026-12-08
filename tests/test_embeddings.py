@@ -1,5 +1,6 @@
 """Unit tests for the load-once embedding model and semantic ranking."""
 
+import asyncio
 import sys
 import threading
 import time
@@ -120,6 +121,12 @@ async def test_encode_timeout_is_reported_as_encode_failed(monkeypatch):
 RESULTS = [{"title": "CUDA", "snippet": "cuda"}]
 
 
+async def _wait_for_abandoned_load():
+    """The abandoned worker thread holds the load lock until its loader returns."""
+    await asyncio.to_thread(embeddings._lock.acquire)
+    embeddings._lock.release()
+
+
 async def test_slow_load_falls_back_without_blocking_then_picks_the_model_up(monkeypatch):
     release = threading.Event()
 
@@ -199,6 +206,72 @@ async def test_not_installed_is_never_retried(monkeypatch):
         ranking = await embeddings.semantic_rank("cuda", RESULTS)
         assert ranking.unavailable == embeddings.NOT_INSTALLED
 
+    assert len(attempts) == 1
+
+
+async def test_only_the_search_that_starts_a_load_waits_for_it(monkeypatch):
+    release = threading.Event()
+
+    def slow_loader():
+        release.wait(5)
+        return FakeEmbeddingModel()
+
+    monkeypatch.setattr(embeddings, "LOAD_GRACE_SECONDS", 0.5)
+    embeddings._reset_for_tests(loader=slow_loader)
+
+    first = asyncio.create_task(embeddings.semantic_rank("cuda", RESULTS))
+    await asyncio.sleep(0.05)  # let the first search start the load
+    started = time.perf_counter()
+    second = await embeddings.semantic_rank("cuda", RESULTS)
+    waited = time.perf_counter() - started
+
+    assert second.unavailable == embeddings.MODEL_LOADING
+    assert waited < 0.25, "a search arriving mid-load must not wait out the grace period again"
+    assert (await first).unavailable == embeddings.MODEL_LOADING
+    release.set()
+    await embeddings._state.load_task
+
+
+async def test_a_late_load_after_a_timeout_clears_the_failure(monkeypatch):
+    release = threading.Event()
+
+    def stalled_loader():
+        release.wait(5)
+        return FakeEmbeddingModel()
+
+    monkeypatch.setattr(embeddings, "LOAD_TIMEOUT_SECONDS", 0.05)
+    embeddings._reset_for_tests(loader=stalled_loader)
+
+    timed_out = await embeddings.semantic_rank("cuda", RESULTS)
+    assert timed_out.unavailable == embeddings.MODEL_LOAD_TIMEOUT
+
+    release.set()
+    await _wait_for_abandoned_load()
+
+    assert embeddings._get_model()[1] is None
+    assert (await embeddings.semantic_rank("cuda", RESULTS)).unavailable is None
+
+
+async def test_no_retry_starts_while_an_abandoned_load_is_still_running(monkeypatch):
+    release = threading.Event()
+    attempts = []
+
+    def stalled_loader():
+        attempts.append(1)
+        release.wait(5)
+        return FakeEmbeddingModel()
+
+    monkeypatch.setattr(embeddings, "LOAD_TIMEOUT_SECONDS", 0.05)
+    embeddings._reset_for_tests(loader=stalled_loader)
+    await embeddings.semantic_rank("cuda", RESULTS)
+
+    monkeypatch.setattr(embeddings, "LOAD_RETRY_AFTER_SECONDS", 0.0)
+    for _ in range(3):
+        ranking = await embeddings.semantic_rank("cuda", RESULTS)
+        assert ranking.unavailable == embeddings.MODEL_LOAD_TIMEOUT
+
+    release.set()
+    await _wait_for_abandoned_load()
     assert len(attempts) == 1
 
 
