@@ -32,8 +32,14 @@ breaking 1.0.0 release that follows.
   with semantic similarity by reciprocal rank fusion when the extra is installed.
 - Typo-tolerant fuzzy matching, the phrase bonus and URL term matching no longer affect
   search ranking. `discover_nvidia_content` is unchanged.
-- `relevance_score` is still an integer from 0 to 100, but it is now derived from a
-  result's position in the fused ranking rather than from a weighted score.
+- `relevance_score` is still an integer from 0 to 100, but it is now a result's fused
+  ranking score as a percentage of the best result's (the top result is 100), rather
+  than a weighted score. It depends on rank position and the fusion constant, not on how
+  many results came back.
+- **The default `min_relevance_score` changes from 17 to 50** to match the new scale. With
+  the default fusion constant, 50 keeps results ranked about 32nd or better by every
+  ranking and drops the weak tail. `discover_nvidia_content` now uses 30 (was 10). Callers
+  that pass `min_relevance_score` explicitly should revisit the value.
 - Candidates that match no query term and have low semantic similarity are dropped
   before ranking, and `min_relevance_score` then applies to the fused ranking. Queries
   with only weak matches can return fewer results.

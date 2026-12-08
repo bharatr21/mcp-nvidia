@@ -14,6 +14,7 @@ from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 
 from mcp_nvidia import __version__
+from mcp_nvidia.lib.fusion import DEFAULT_MIN_RELEVANCE_SCORE
 from mcp_nvidia.server import app as mcp_app
 
 logger = logging.getLogger(__name__)
@@ -58,10 +59,10 @@ async def handle_ui_filter(request: Request) -> HTMLResponse:
 
     # Validate and clamp min_relevance_score to 0-100 range
     try:
-        min_relevance_score = int(request.query_params.get("min_relevance_score", "17"))
+        min_relevance_score = int(request.query_params.get("min_relevance_score", str(DEFAULT_MIN_RELEVANCE_SCORE)))
         min_relevance_score = max(0, min(min_relevance_score, 100))
     except (ValueError, TypeError):
-        min_relevance_score = 17
+        min_relevance_score = DEFAULT_MIN_RELEVANCE_SCORE
 
     # Handle missing UI dependencies gracefully
     try:

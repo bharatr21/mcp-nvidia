@@ -29,6 +29,7 @@ from mcp_nvidia.lib import (
     search_all_domains,
     validate_nvidia_domain,
 )
+from mcp_nvidia.lib.fusion import DEFAULT_MIN_RELEVANCE_SCORE
 
 # Import SDK generators
 from mcp_nvidia.sdk_generator import generate_python_sdk, generate_typescript_sdk
@@ -98,11 +99,12 @@ def _get_tool_schemas() -> list[dict[str, Any]]:
                     "min_relevance_score": {
                         "type": "integer",
                         "description": (
-                            "Minimum relevance score (0-100). Scores come from each result's position in the fused "
-                            "ranking, after results matching no query term and with low semantic similarity are "
-                            "removed (default: 17)"
+                            "Minimum relevance score (0-100). A result's score is its reciprocal-rank-fusion score "
+                            "as a percentage of the best result's, so the top result is 100 and scores fall with "
+                            "rank position; results matching no query term and with low semantic similarity are "
+                            "removed first (default: 50)"
                         ),
-                        "default": 17,
+                        "default": DEFAULT_MIN_RELEVANCE_SCORE,
                         "minimum": 0,
                         "maximum": 100,
                     },
@@ -432,7 +434,7 @@ async def call_tool(name: str, arguments: Any) -> CallToolResult:
 
                     logger.info(f"Validated {len(validated_domains)} caller-supplied domains")
 
-                min_relevance_score = arguments.get("min_relevance_score", 17)
+                min_relevance_score = arguments.get("min_relevance_score", DEFAULT_MIN_RELEVANCE_SCORE)
                 sort_by = arguments.get("sort_by", "relevance")
                 date_from = arguments.get("date_from")
                 date_to = arguments.get("date_to")

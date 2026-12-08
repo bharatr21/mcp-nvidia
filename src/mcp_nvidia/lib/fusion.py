@@ -1,4 +1,4 @@
-"""Rank fusion, rank-derived relevance scores and the evidence floor.
+"""Rank fusion, fusion-derived relevance scores and the evidence floor.
 
 Pure functions with no I/O. Every signal ranks the *same* candidate set, so fusion is
 reranking: there is no penalty for being absent from a list, and it behaves like a
@@ -17,14 +17,21 @@ RRF_K = 30
 # Provisional: replaced with a measured value from scripts/eval_ranking.py before release.
 EVIDENCE_FLOOR_TAU = 0.5
 
+# Default `min_relevance_score`. A relevance score is a result's fused score as a percentage
+# of the best result's, so it depends on position and on k, not on how many candidates
+# survived. With k=30, 50 keeps a result ranked about 32nd or better by every signal and
+# drops the weak tail; a result ranked 1st by one signal and 45th by the other scores ~70.
+# Provisional, like RRF_K.
+DEFAULT_MIN_RELEVANCE_SCORE = 50
+
 
 def rank_by_score(scores: Sequence[float]) -> list[int]:
     """Candidate indices ordered best-first; equal scores keep their original order."""
     return sorted(range(len(scores)), key=lambda index: (-scores[index], index))
 
 
-def reciprocal_rank_fusion(rankings: Sequence[Sequence[int]], k: int = RRF_K) -> list[int]:
-    """Fuse best-first rankings of the same candidates into one best-first order."""
+def fused_scores(rankings: Sequence[Sequence[int]], k: int = RRF_K) -> list[float]:
+    """Reciprocal rank fusion score of each candidate, indexed by candidate."""
     if not rankings:
         return []
 
@@ -37,15 +44,25 @@ def reciprocal_rank_fusion(rankings: Sequence[Sequence[int]], k: int = RRF_K) ->
     for ranking in rankings:
         for rank, index in enumerate(ranking, start=1):
             fused[index] += 1.0 / (k + rank)
+    return fused
 
-    return sorted(range(n), key=lambda index: (-fused[index], index))
+
+def reciprocal_rank_fusion(rankings: Sequence[Sequence[int]], k: int = RRF_K) -> list[int]:
+    """Fuse best-first rankings of the same candidates into one best-first order."""
+    fused = fused_scores(rankings, k)
+    return sorted(range(len(fused)), key=lambda index: (-fused[index], index))
 
 
-def relevance_from_position(position: int, n: int) -> int:
-    """0-100 score for a 0-based fused position among n candidates; the top result is 100."""
-    if n <= 0:
-        raise ValueError("n must be positive")
-    return round(100 * (n - position) / n)
+def relevance_from_fused_score(score: float, top_score: float) -> int:
+    """0-100 relevance: a fused score as a percentage of the best fused score.
+
+    The top result is 100. Unlike a rank divided by the candidate count, this does not
+    depend on how many candidates there are, so a fixed threshold means the same thing
+    for 5 results as for 50.
+    """
+    if top_score <= 0:
+        raise ValueError("top_score must be positive")
+    return round(100 * score / top_score)
 
 
 def apply_evidence_floor(

@@ -151,7 +151,7 @@ async def discover_content(
         query=strategy["query"],
         domains=strategy.get("domains"),
         max_results_per_domain=capped_max_results,  # Get more results for better filtering
-        min_relevance_score=10,  # Lower threshold for content discovery
+        min_relevance_score=30,  # Lower threshold for content discovery (default 50)
     )
 
     # Filter and rank results based on content type match

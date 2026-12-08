@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from mcp_nvidia.lib.fusion import DEFAULT_MIN_RELEVANCE_SCORE
 from mcp_nvidia.ui.templates import (
     render_content_fragment,
     render_error_ui,
@@ -50,7 +51,7 @@ def render_content_ui(response: dict[str, Any]) -> str:
 def render_filter_ui(
     response: dict[str, Any],
     sort_by: str = "relevance",
-    min_relevance_score: int = 17,
+    min_relevance_score: int = DEFAULT_MIN_RELEVANCE_SCORE,
 ) -> str:
     """
     Render filter results as HTML fragment for HTMX updates.

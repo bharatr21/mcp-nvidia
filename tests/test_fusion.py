@@ -3,11 +3,13 @@
 import pytest
 
 from mcp_nvidia.lib.fusion import (
+    DEFAULT_MIN_RELEVANCE_SCORE,
     RRF_K,
     apply_evidence_floor,
+    fused_scores,
     rank_by_score,
     reciprocal_rank_fusion,
-    relevance_from_position,
+    relevance_from_fused_score,
 )
 
 
@@ -53,10 +55,29 @@ def test_fusion_of_nothing_is_empty():
     assert reciprocal_rank_fusion([]) == []
 
 
-def test_relevance_from_position():
-    assert relevance_from_position(0, 45) == 100
-    assert relevance_from_position(44, 45) == 2
-    assert relevance_from_position(0, 1) == 100
+def test_relevance_is_a_percentage_of_the_best_fused_score():
+    scores = fused_scores([[0, 1, 2], [0, 1, 2]], k=30)
+    top = max(scores)
+    assert [relevance_from_fused_score(s, top) for s in scores] == [100, 97, 94]
+
+
+def test_relevance_does_not_depend_on_the_number_of_candidates():
+    # The 10th result of two agreeing signals scores the same whether 12 or 100 candidates ranked.
+    small = fused_scores([list(range(12))] * 2, k=30)
+    large = fused_scores([list(range(100))] * 2, k=30)
+    assert relevance_from_fused_score(small[9], small[0]) == relevance_from_fused_score(large[9], large[0])
+
+
+def test_default_threshold_keeps_agreed_top_32_and_drops_the_weak_tail():
+    scores = fused_scores([list(range(45))] * 2, k=30)
+    kept = [i for i, s in enumerate(scores) if relevance_from_fused_score(s, scores[0]) >= DEFAULT_MIN_RELEVANCE_SCORE]
+    assert kept == list(range(32))
+
+
+def test_a_strong_top_hit_in_one_signal_survives_the_default_threshold():
+    # 1st by one signal and 45th by the other.
+    scores = fused_scores([[0, *range(2, 45), 1], [1, *range(2, 45), 0]], k=30)
+    assert relevance_from_fused_score(scores[0], max(scores)) >= DEFAULT_MIN_RELEVANCE_SCORE
 
 
 def test_floor_keeps_lexical_evidence_without_semantics():

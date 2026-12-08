@@ -4,6 +4,8 @@ import html
 import json
 from typing import Any
 
+from mcp_nvidia.lib.fusion import DEFAULT_MIN_RELEVANCE_SCORE
+
 CONTENT_TYPE_ICONS = {
     "tutorial": "📖",
     "video": "🎬",
@@ -38,7 +40,7 @@ def render_search_header(query: str) -> str:
 def render_filter_panel(
     query: str,
     sort_by: str = "relevance",
-    min_relevance_score: int = 17,
+    min_relevance_score: int = DEFAULT_MIN_RELEVANCE_SCORE,
     total_results: int = 0,
     search_time_ms: int = 0,
 ) -> str:

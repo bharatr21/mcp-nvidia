@@ -561,7 +561,9 @@ Search across NVIDIA domains for specific information. Results include citations
 - `query` (required): The search query to find information across NVIDIA domains
 - `domains` (optional): List of specific NVIDIA domains to search. If not provided, searches all default domains
 - `max_results_per_domain` (optional): Maximum number of results to return per domain (default: 3)
-- `min_relevance_score` (optional): Minimum relevance score threshold (0-100) to filter results (default: 17)
+- `min_relevance_score` (optional): Minimum relevance score (0-100) to filter results (default: 50). A result's score is
+  its fused ranking score as a percentage of the best result's (the top result is 100), so it reflects rank position
+  across the BM25 and semantic rankings, not the number of results
 - `sort_by` (optional): Sort order for results - one of:
   - `relevance` (default): Sort by relevance score (highest first)
   - `date`: Sort by publication date (newest first)

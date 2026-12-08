@@ -19,12 +19,13 @@ from mcp_nvidia.lib.constants import (
 from mcp_nvidia.lib.deduplication import deduplicate_results
 from mcp_nvidia.lib.embeddings import ENCODE_FAILED, MODEL_LOAD_FAILED, semantic_rank
 from mcp_nvidia.lib.fusion import (
+    DEFAULT_MIN_RELEVANCE_SCORE,
     EVIDENCE_FLOOR_TAU,
     RRF_K,
     apply_evidence_floor,
+    fused_scores,
     rank_by_score,
-    reciprocal_rank_fusion,
-    relevance_from_position,
+    relevance_from_fused_score,
 )
 from mcp_nvidia.lib.lexical import bm25_scores, document_tokens, query_term_weights
 from mcp_nvidia.lib.relevance import expand_query_with_product_variants, get_domain_boost
@@ -264,11 +265,15 @@ async def _rank_candidates(
     if semantic.similarities is not None:
         rankings.append(rank_by_score([semantic.similarities[i] for i in survivors]))
 
+    fused = fused_scores(rankings, k=rrf_k)
+    order = sorted(range(len(fused)), key=lambda local_index: (-fused[local_index], local_index))
+    top_score = fused[order[0]]
+
     ranked = []
-    for position, local_index in enumerate(reciprocal_rank_fusion(rankings, k=rrf_k)):
+    for position, local_index in enumerate(order):
         index = survivors[local_index]
         result = candidates[index]
-        result["relevance_score"] = relevance_from_position(position, len(survivors))
+        result["relevance_score"] = relevance_from_fused_score(fused[local_index], top_score)
         if logger.isEnabledFor(logging.DEBUG):
             result["_debug_scores"] = {
                 "bm25": round(bm25[index], 4),
@@ -288,7 +293,7 @@ async def search_all_domains(
     query: str,
     domains: list[str] | None = None,
     max_results_per_domain: int = 3,
-    min_relevance_score: int = 17,
+    min_relevance_score: int = DEFAULT_MIN_RELEVANCE_SCORE,
     sort_by: str = "relevance",
     date_from: str | None = None,
     date_to: str | None = None,
@@ -307,7 +312,8 @@ async def search_all_domains(
         query: Search query
         domains: List of domains to search (uses DEFAULT_DOMAINS if None)
         max_results_per_domain: Maximum results per domain
-        min_relevance_score: Minimum relevance score threshold (0-100, default 17)
+        min_relevance_score: Minimum relevance score (0-100, default 50): a result's fused score as a
+            percentage of the best result's
         sort_by: Sort order - "relevance", "date", or "domain" (default: "relevance")
         date_from: Optional date filter (YYYY-MM-DD) - only include results from this date onwards
         date_to: Optional date filter (YYYY-MM-DD) - only include results up to this date

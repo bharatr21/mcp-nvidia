@@ -4,7 +4,6 @@ import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from mcp_nvidia.lib import embeddings, search
-from mcp_nvidia.lib.fusion import relevance_from_position
 from mcp_nvidia.server import app
 from tests.search_fakes import FAILING_DOMAIN, FakeEmbeddingModel, install_fake_search
 
@@ -44,12 +43,27 @@ async def test_duplicates_are_removed_before_scoring(monkeypatch):
     assert len(scored_urls) == len(set(scored_urls))
 
 
-async def test_relevance_scores_are_derived_from_fused_position():
+async def test_relevance_scores_are_fused_scores_relative_to_the_best_result():
     results, _errors, _warnings, _timing = await _search()
 
-    n = len(results)
-    assert n > 0
-    assert [r["relevance_score"] for r in results] == [relevance_from_position(p, n) for p in range(n)]
+    scores = [r["relevance_score"] for r in results]
+    assert len(scores) > 1
+    assert scores[0] == 100
+    assert scores == sorted(scores, reverse=True)
+    assert all(0 < score <= 100 for score in scores)
+
+
+async def test_min_relevance_score_applies_to_the_fused_score():
+    everything, *_ = await _search()
+    cutoff = everything[-1]["relevance_score"] + 1
+
+    results, *_ = await search.search_all_domains(
+        query="cuda memory", domains=DOMAINS, max_results_per_domain=3, min_relevance_score=cutoff
+    )
+
+    assert results
+    assert all(r["relevance_score"] >= cutoff for r in results)
+    assert len(results) < len(everything)
 
 
 async def test_evidence_floor_drops_results_with_no_lexical_or_semantic_match():
@@ -92,9 +106,7 @@ async def test_error_results_score_zero_and_are_not_ranked():
     errored = [r for r in results if r.get("is_error")]
     assert errored, "the failing domain should produce an error result"
     assert all(r["relevance_score"] == 0 for r in errored)
-    assert [r["relevance_score"] for r in ranked] == [
-        relevance_from_position(p, len(ranked)) for p in range(len(ranked))
-    ]
+    assert ranked[0]["relevance_score"] == 100
 
 
 async def test_installed_but_failing_semantics_warns_and_still_returns_results():

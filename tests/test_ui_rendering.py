@@ -328,7 +328,7 @@ class TestHTMXAttributes:
 
     def test_filter_panel_has_htmx(self):
         """Verify filter panel has HTMX attributes."""
-        html = render_filter_panel(query="test", sort_by="relevance", min_relevance_score=17)
+        html = render_filter_panel(query="test", sort_by="relevance", min_relevance_score=50)
         assert 'hx-get="/ui/filter"' in html
         assert 'hx-target="#mcp-nvidia-results"' in html
 
