@@ -17,7 +17,13 @@ from mcp_nvidia.lib.constants import (
     validate_nvidia_domain,
 )
 from mcp_nvidia.lib.deduplication import deduplicate_results
-from mcp_nvidia.lib.embeddings import ENCODE_FAILED, MODEL_LOAD_FAILED, semantic_rank
+from mcp_nvidia.lib.embeddings import (
+    ENCODE_FAILED,
+    MODEL_LOAD_FAILED,
+    MODEL_LOAD_TIMEOUT,
+    MODEL_LOADING,
+    semantic_rank,
+)
 from mcp_nvidia.lib.fusion import (
     DEFAULT_MIN_RELEVANCE_SCORE,
     EVIDENCE_FLOOR_TAU,
@@ -243,7 +249,7 @@ async def _rank_candidates(
     lexical_scores = [score * boost for score, boost in zip(bm25, domain_boosts, strict=True)]
 
     semantic = await semantic_rank(user_query, candidates)
-    if semantic.unavailable in (MODEL_LOAD_FAILED, ENCODE_FAILED):
+    if semantic.unavailable in (MODEL_LOAD_FAILED, MODEL_LOAD_TIMEOUT, MODEL_LOADING, ENCODE_FAILED):
         warnings.append(
             {
                 "code": SEMANTIC_UNAVAILABLE_WARNING,

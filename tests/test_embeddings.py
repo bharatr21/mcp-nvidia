@@ -117,6 +117,91 @@ async def test_encode_timeout_is_reported_as_encode_failed(monkeypatch):
     assert ranking.unavailable == embeddings.ENCODE_FAILED
 
 
+RESULTS = [{"title": "CUDA", "snippet": "cuda"}]
+
+
+async def test_slow_load_falls_back_without_blocking_then_picks_the_model_up(monkeypatch):
+    release = threading.Event()
+
+    def slow_loader():
+        release.wait(5)
+        return FakeEmbeddingModel()
+
+    monkeypatch.setattr(embeddings, "LOAD_GRACE_SECONDS", 0.05)
+    embeddings._reset_for_tests(loader=slow_loader)
+
+    started = time.perf_counter()
+    first = await embeddings.semantic_rank("cuda", RESULTS)
+    assert time.perf_counter() - started < 1.0, "a cold load must not block the search"
+    assert first.unavailable == embeddings.MODEL_LOADING
+    assert first.order is None
+
+    release.set()
+    await embeddings._state.load_task
+    second = await embeddings.semantic_rank("cuda", RESULTS)
+    assert second.unavailable is None
+    assert second.order == [0]
+
+
+async def test_load_exceeding_the_ceiling_is_reported_and_remembered(monkeypatch):
+    release = threading.Event()
+
+    def stalled_loader():
+        release.wait(5)
+        return FakeEmbeddingModel()
+
+    monkeypatch.setattr(embeddings, "LOAD_GRACE_SECONDS", 1.0)
+    monkeypatch.setattr(embeddings, "LOAD_TIMEOUT_SECONDS", 0.05)
+    embeddings._reset_for_tests(loader=stalled_loader)
+
+    first = await embeddings.semantic_rank("cuda", RESULTS)
+    second = await embeddings.semantic_rank("cuda", RESULTS)
+    release.set()
+
+    assert first.unavailable == embeddings.MODEL_LOAD_TIMEOUT
+    assert second.unavailable == embeddings.MODEL_LOAD_TIMEOUT
+
+
+async def test_a_failed_load_is_retried_after_the_cool_down(monkeypatch):
+    attempts = []
+
+    def flaky_loader():
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise RuntimeError("network down")
+        return FakeEmbeddingModel()
+
+    embeddings._reset_for_tests(loader=flaky_loader)
+
+    first = await embeddings.semantic_rank("cuda", RESULTS)
+    within_cool_down = await embeddings.semantic_rank("cuda", RESULTS)
+    assert first.unavailable == within_cool_down.unavailable == embeddings.MODEL_LOAD_FAILED
+    assert len(attempts) == 1
+
+    monkeypatch.setattr(embeddings, "LOAD_RETRY_AFTER_SECONDS", 0.0)
+    recovered = await embeddings.semantic_rank("cuda", RESULTS)
+
+    assert recovered.unavailable is None
+    assert len(attempts) == 2
+
+
+async def test_not_installed_is_never_retried(monkeypatch):
+    monkeypatch.setattr(embeddings, "LOAD_RETRY_AFTER_SECONDS", 0.0)
+    attempts = []
+
+    def not_installed_loader():
+        attempts.append(1)
+        raise embeddings.EmbeddingsNotInstalledError("no fastembed")
+
+    embeddings._reset_for_tests(loader=not_installed_loader)
+
+    for _ in range(3):
+        ranking = await embeddings.semantic_rank("cuda", RESULTS)
+        assert ranking.unavailable == embeddings.NOT_INSTALLED
+
+    assert len(attempts) == 1
+
+
 def test_document_text_uses_title_and_plain_snippet():
     text = embeddings.build_document_text({"title": "CUDA", "snippet": "**bold** text", "snippet_plain": "bold text"})
     assert text == "CUDA. bold text"

@@ -143,6 +143,25 @@ async def test_installed_but_failing_semantics_warns_and_still_returns_results()
     assert results
 
 
+async def test_cold_model_load_returns_bm25_results_with_a_loading_warning(monkeypatch):
+    import threading
+
+    release = threading.Event()
+
+    def slow_loader():
+        release.wait(5)
+        return FakeEmbeddingModel()
+
+    monkeypatch.setattr(embeddings, "LOAD_GRACE_SECONDS", 0.05)
+    embeddings._reset_for_tests(loader=slow_loader)
+
+    results, _errors, warnings, _timing = await _search()
+    release.set()
+
+    assert results
+    assert [w["reason"] for w in warnings if w["code"] == search.SEMANTIC_UNAVAILABLE_WARNING] == ["model_loading"]
+
+
 async def test_search_tool_reports_semantic_failure_over_the_protocol():
     def failing_loader():
         raise RuntimeError("corrupt weights")

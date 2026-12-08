@@ -22,7 +22,12 @@ breaking 1.0.0 release that follows.
   Docker image ships with it preinstalled.
 - Configuration through `MCP_NVIDIA_EMBEDDING_MODEL` and `MCP_NVIDIA_EMBEDDING_THREADS`.
 - A `SEMANTIC_RANKING_UNAVAILABLE` entry in `warnings` when semantic ranking is installed
-  but fails, so degraded ranking is visible in the response.
+  but cannot be used, so degraded ranking is visible in the response. The `reason` is
+  `model_loading`, `model_load_failed`, `model_load_timeout` or `encode_failed`.
+- A search never waits on the model download. The first search waits up to 3 seconds for
+  the model, then returns BM25-only results while it finishes loading in the background.
+  A load that fails or exceeds 120 seconds also falls back to BM25 and is retried after
+  five minutes.
 
 ### Changed
 
