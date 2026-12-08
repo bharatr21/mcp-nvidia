@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-09-12
+## [0.9.0] - 2026-12-08
 
 This release pins the MCP SDK so existing installs keep working, adds hybrid keyword +
 semantic ranking to `search_nvidia`, fixes `resources/read`, and gives notice of the
