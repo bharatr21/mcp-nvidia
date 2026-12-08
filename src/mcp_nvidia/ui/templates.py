@@ -3,6 +3,7 @@
 import html
 from typing import Any
 
+from mcp_nvidia.lib.fusion import DEFAULT_MIN_RELEVANCE_SCORE
 from mcp_nvidia.ui.components import (
     render_citations,
     render_content_container,
@@ -29,7 +30,7 @@ def render_search_ui(response: dict[str, Any]) -> str:
     filter_panel = render_filter_panel(
         query=query,
         sort_by="relevance",
-        min_relevance_score=17,
+        min_relevance_score=DEFAULT_MIN_RELEVANCE_SCORE,
         total_results=total_results,
         search_time_ms=search_time_ms,
     )
@@ -145,7 +146,7 @@ def render_filter_fragment(
     results: list[dict[str, Any]],
     query: str,
     sort_by: str = "relevance",
-    min_relevance_score: int = 17,
+    min_relevance_score: int = DEFAULT_MIN_RELEVANCE_SCORE,
     total_results: int = 0,
     search_time_ms: int = 0,
 ) -> str:

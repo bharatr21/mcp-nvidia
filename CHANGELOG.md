@@ -7,6 +7,93 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-08
+
+This release pins the MCP SDK so existing installs keep working, adds hybrid keyword +
+semantic ranking to `search_nvidia`, fixes `resources/read`, and gives notice of the
+breaking 1.0.0 release that follows.
+
+### Added
+
+- **Hybrid search.** `search_nvidia` ranks results with BM25 and, optionally, by semantic
+  similarity using a small local embedding model (`BAAI/bge-small-en-v1.5` via fastembed;
+  no torch and no API key). Semantic ranking is opt-in:
+  `pip install "mcp-nvidia[embeddings]"`. The model downloads on first use, and the
+  Docker image ships with it preinstalled.
+- Configuration through `MCP_NVIDIA_EMBEDDING_MODEL` and `MCP_NVIDIA_EMBEDDING_THREADS`.
+- A `SEMANTIC_RANKING_UNAVAILABLE` entry in `warnings` when semantic ranking is installed
+  but cannot be used, so degraded ranking is visible in the response. The `reason` is
+  `model_loading`, `model_load_failed`, `model_load_timeout` or `encode_failed`.
+- A search never waits on the model download. The first search waits up to 3 seconds for
+  the model, then returns BM25-only results while it finishes loading in the background.
+  A load that fails or exceeds 120 seconds also falls back to BM25 and is retried after
+  five minutes.
+
+### Changed
+
+- **Result order changes for every `search_nvidia` query**, with or without the extra.
+  The keyword heuristic and TF-IDF, previously combined in a fixed 70/30 blend, are
+  replaced by a single BM25 score (stemmed, with titles weighted above snippets), fused
+  with semantic similarity by reciprocal rank fusion when the extra is installed.
+- Numbers in a query now count as search terms, so versions and model numbers such as
+  `CUDA 12` or `RTX 5090` affect ranking. Before, tokens with no letters were dropped.
+- Typo-tolerant fuzzy matching, the phrase bonus and URL term matching no longer affect
+  search ranking. `discover_nvidia_content` calls the same search, so its result order
+  changes too, and it now filters at `min_relevance_score=30` (was 10).
+- `relevance_score` is still an integer from 0 to 100, but it is now a result's fused
+  ranking score as a percentage of the best result's (the top result is 100), rather
+  than a weighted score. It depends on rank position and the fusion constant, not on how
+  many results came back.
+- **The default `min_relevance_score` changes from 17 to 50** to match the new scale. With
+  the default fusion constant, 50 keeps results ranked about 32nd or better by every
+  ranking and drops the weak tail. `discover_nvidia_content` now uses 30 (was 10). Callers
+  that pass `min_relevance_score` explicitly should revisit the value.
+- Candidates are dropped before ranking unless they have evidence of relevance: a keyword
+  (BM25) score within 25% of the best candidate's, or, when the extra is installed, a
+  semantic similarity of at least 0.5. `min_relevance_score` then applies to the fused
+  ranking. Queries with only weak matches can return fewer results. Both limits are
+  provisional starting values.
+- Duplicate results are removed before ranking instead of after the relevance cutoff, so a
+  page returned by two overlapping domains (for example `ngc.nvidia.com` and
+  `catalog.ngc.nvidia.com`) is no longer scored twice.
+
+### Fixed
+
+- Pinned the MCP SDK to `mcp>=1.28,<2.0.0`. The previous requirement, `mcp>=1.1.0`, has
+  no upper bound, so a fresh `pip install mcp-nvidia` now resolves to `mcp` 2.2.0 — an
+  SDK that removed the decorator handler API this release is built on. Installs that
+  picked up `mcp` 2.x would fail at import. Verified against `mcp` 1.30.0, the latest 1.x.
+- `resources/read` failed for every MCP client with
+  `'AnyUrl' object has no attribute 'startswith'`. The SDK passes the resource URI as a
+  pydantic `AnyUrl` rather than a string. This affected every supported `mcp` 1.x version,
+  and 0.5.0 before it.
+
+### ⚠️ Notice: 1.0.0 will be a breaking release
+
+**mcp-nvidia 1.0.0 is not backward compatible with 0.x.** It requires the `mcp` 2.x SDK
+(`mcp>=2.2.0,<3`) and the `2026-07-28` protocol revision. If you upgrade, expect all of
+the following to change:
+
+- **The remote transport moves.** The SSE endpoint `/sse` is removed and returns
+  `410 Gone`. Remote clients must point at `/mcp` and use `"transport": "http"` instead
+  of `"transport": "sse"`.
+- **The SDK requirement flips.** 1.0.0 requires `mcp>=2.2.0` and will not run on `mcp` 1.x,
+  just as 0.9.0 will not run on `mcp` 2.x. The two cannot be installed together.
+- **An error code changes.** An invalid or unknown resource URI returns `-32602`
+  (Invalid Params) instead of `-32002`.
+- **Remote deployments need a host allow-list.** The server enables DNS-rebinding
+  protection; a public deployment must advertise its hostname via `RAILWAY_PUBLIC_DOMAIN`
+  (automatic on Railway) or `MCP_ALLOWED_HOSTS`, or requests are rejected with `421`.
+
+Clients on the 2025-era protocol are still served by 1.0.0 over the same `/mcp` endpoint,
+so upgrading the server does not force every client to upgrade at once.
+
+**To stay on the 0.x line**, pin the package rather than the SDK:
+
+```bash
+pip install "mcp-nvidia<1.0.0"
+```
+
 ## [0.4.0] - 2025-11-16
 
 ### Added

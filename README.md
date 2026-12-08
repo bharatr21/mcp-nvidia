@@ -4,6 +4,27 @@ MCP server to search across NVIDIA blogs and releases to empower LLMs to better 
 
 [![NVIDIA MCP server](https://mcprush.com/badge/nvidia-mcp/card.svg?theme=light)](https://mcprush.com/to/nvidia-mcp?ref=badge)
 
+> ## ⚠️ Upgrade notice: 1.0.0 is a breaking release
+>
+> The current release line (**0.9.x**) runs on the `mcp` **1.x** SDK and is pinned to
+> `mcp>=1.28,<2.0.0`. The next release, **1.0.0, is not backward compatible**: it requires
+> the `mcp` **2.x** SDK (`mcp>=2.2.0,<3`) and the `2026-07-28` protocol revision.
+>
+> What changes when you upgrade to 1.0.0:
+>
+> - **Remote URL and transport.** `/sse` is removed and returns `410 Gone`. Use `/mcp`
+>   with `"transport": "http"` instead of `"transport": "sse"`.
+> - **SDK requirement.** 1.0.0 will not run on `mcp` 1.x, and 0.9.x will not run on
+>   `mcp` 2.x. The two SDK majors cannot coexist in one environment.
+> - **Resource errors** return `-32602` instead of `-32002`.
+> - **Self-hosted remote deployments** must allow their public hostname via
+>   `RAILWAY_PUBLIC_DOMAIN` or `MCP_ALLOWED_HOSTS`, or requests get `421`.
+>
+> Clients speaking the older 2025-era protocol are still served by 1.0.0 on the same
+> `/mcp` endpoint, so the server can upgrade before its clients do.
+>
+> To stay on this line: `pip install "mcp-nvidia<1.0.0"`
+
 ## Overview
 
 This Model Context Protocol (MCP) server enables Large Language Models (LLMs) to search across
@@ -114,6 +135,17 @@ pip install mcp-nvidia
 ```bash
 pip install "mcp-nvidia[ui]"
 ```
+
+**With hybrid search (semantic ranking):**
+
+```bash
+pip install "mcp-nvidia[embeddings]"
+```
+
+This adds a small local embedding model (`BAAI/bge-small-en-v1.5`, about 67 MB, downloaded on the
+first search, with no torch or API key required), so `search_nvidia` ranks results by meaning as
+well as by BM25 word matching. Without it, search ranks on BM25 alone. Optional settings:
+`MCP_NVIDIA_EMBEDDING_MODEL` and `MCP_NVIDIA_EMBEDDING_THREADS`.
 
 ### From source
 
@@ -451,6 +483,8 @@ python_sdk = await mcp_client.read_resource("mcp-nvidia://sdk/python/search_nvid
 
 **Using the Python SDK (Direct Calls):**
 
+<!-- fmt: off -->
+
 ```python
 # Import the generated SDK
 from mcp_nvidia_sdk import search_nvidia
@@ -466,6 +500,8 @@ result = await search_nvidia({
 for item in result["results"]:
     print(f"{item['title']}: {item['url']}")
 ```
+
+<!-- fmt: on -->
 
 **Using the TypeScript SDK (via MCP Client):**
 
@@ -533,7 +569,9 @@ Search across NVIDIA domains for specific information. Results include citations
 - `query` (required): The search query to find information across NVIDIA domains
 - `domains` (optional): List of specific NVIDIA domains to search. If not provided, searches all default domains
 - `max_results_per_domain` (optional): Maximum number of results to return per domain (default: 3)
-- `min_relevance_score` (optional): Minimum relevance score threshold (0-100) to filter results (default: 17)
+- `min_relevance_score` (optional): Minimum relevance score (0-100) to filter results (default: 50). A result's score is
+  its fused ranking score as a percentage of the best result's (the top result is 100), so it reflects rank position
+  across the BM25 and semantic rankings, not the number of results
 - `sort_by` (optional): Sort order for results - one of:
   - `relevance` (default): Sort by relevance score (highest first)
   - `date`: Sort by publication date (newest first)

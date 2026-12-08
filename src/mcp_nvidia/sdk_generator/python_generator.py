@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from mcp_nvidia.lib.fusion import DEFAULT_MIN_RELEVANCE_SCORE
+
 
 def _json_type_to_python_type(json_type: str | list, schema: dict[str, Any] | None = None) -> str:
     """Convert JSON schema type to Python type hint."""
@@ -184,7 +186,7 @@ def _generate_function(
         lines.append('        query=input["query"],')
         lines.append('        domains=input.get("domains"),')
         lines.append('        max_results_per_domain=input.get("max_results_per_domain", 3),')
-        lines.append('        min_relevance_score=input.get("min_relevance_score", 17),')
+        lines.append(f'        min_relevance_score=input.get("min_relevance_score", {DEFAULT_MIN_RELEVANCE_SCORE}),')
         lines.append('        sort_by=input.get("sort_by", "relevance"),')
         lines.append('        date_from=input.get("date_from"),')
         lines.append('        date_to=input.get("date_to"),')
