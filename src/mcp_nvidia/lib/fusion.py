@@ -10,11 +10,11 @@ from collections.abc import Sequence
 # Not the textbook 60, which was tuned on TREC lists of ~1000 documents. With two signals
 # (BM25 and semantic) over ~45 candidates, a result ranked first by one signal still beats
 # one ranked 15th by both up to k~35; from k~40 agreement wins. 30 sits just on the side
-# where a strong top hit can still win. Provisional: confirmed with scripts/eval_ranking.py.
+# where a strong top hit can still win. Provisional: not yet evaluated on labeled queries.
 RRF_K = 30
 
 # Semantic similarity below which a candidate matching no query term is dropped.
-# Provisional: replaced with a measured value from scripts/eval_ranking.py before release.
+# Provisional: a starting value, not yet measured against real result sets.
 EVIDENCE_FLOOR_TAU = 0.5
 
 # Default `min_relevance_score`. A relevance score is a result's fused score as a percentage
