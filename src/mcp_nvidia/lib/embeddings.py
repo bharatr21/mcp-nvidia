@@ -15,8 +15,6 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-import numpy as np
-
 from mcp_nvidia.lib.fusion import rank_by_score
 
 logger = logging.getLogger(__name__)
@@ -108,6 +106,8 @@ def build_document_text(result: Mapping[str, Any]) -> str:
 
 
 def _cosine_similarities(model: Any, query: str, documents: Sequence[str]) -> list[float]:
+    import numpy as np  # fastembed brings numpy; importing here keeps the base install independent of it
+
     query_vector = np.asarray(next(iter(model.query_embed([query]))), dtype=np.float64)
     document_matrix = np.asarray(list(model.embed(list(documents))), dtype=np.float64)
     denominators = np.maximum(np.linalg.norm(document_matrix, axis=1) * np.linalg.norm(query_vector), 1e-12)

@@ -109,6 +109,21 @@ async def test_error_results_score_zero_and_are_not_ranked():
     assert ranked[0]["relevance_score"] == 100
 
 
+async def test_error_results_from_different_domains_are_not_deduplicated(monkeypatch):
+    real_fetch = search._fetch_ddgs_results
+
+    async def fail_two_domains(search_query, max_results):
+        if search_query.split(maxsplit=1)[0].removeprefix("site:") in {FAILING_DOMAIN, "docs.nvidia.com"}:
+            raise RuntimeError("simulated search outage")
+        return await real_fetch(search_query, max_results)
+
+    monkeypatch.setattr(search, "_fetch_ddgs_results", fail_two_domains)
+
+    results, *_ = await _search(domains=[*DOMAINS, f"https://{FAILING_DOMAIN}/", "https://docs.nvidia.com/"])
+
+    assert len([r for r in results if r.get("is_error")]) == 2
+
+
 async def test_installed_but_failing_semantics_warns_and_still_returns_results():
     def failing_loader():
         raise RuntimeError("offline: cannot download weights")

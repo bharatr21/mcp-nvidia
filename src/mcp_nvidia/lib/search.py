@@ -410,16 +410,16 @@ async def search_all_domains(
 
     total_time_ms = int((time.time() - start_time) * 1000)
 
-    # Remove duplicates before scoring, so a page returned by two overlapping domains is
-    # scored once and occupies one position in the fused ranking.
-    all_results = deduplicate_results(all_results)
-
-    # Error results are never ranked. They score 0 so the query text inside an error
-    # message cannot inflate them.
+    # Error results are never ranked or deduplicated: near-identical error text from two
+    # domains must not collapse into one entry. They score 0 so the query text inside an
+    # error message cannot inflate them.
     error_results = [result for result in all_results if result.get("is_error", False)]
     for result in error_results:
         result["relevance_score"] = 0
-    candidates = [result for result in all_results if not result.get("is_error", False)]
+
+    # Remove duplicates before scoring, so a page returned by two overlapping domains is
+    # scored once and occupies one position in the fused ranking.
+    candidates = deduplicate_results([result for result in all_results if not result.get("is_error", False)])
 
     all_results = await _rank_candidates(candidates, query, warnings, original_query=original_query) + error_results
 
