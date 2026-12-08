@@ -36,7 +36,8 @@ breaking 1.0.0 release that follows.
   replaced by a single BM25 score (stemmed, with titles weighted above snippets), fused
   with semantic similarity by reciprocal rank fusion when the extra is installed.
 - Typo-tolerant fuzzy matching, the phrase bonus and URL term matching no longer affect
-  search ranking. `discover_nvidia_content` is unchanged.
+  search ranking. `discover_nvidia_content` calls the same search, so its result order
+  changes too, and it now filters at `min_relevance_score=30` (was 10).
 - `relevance_score` is still an integer from 0 to 100, but it is now a result's fused
   ranking score as a percentage of the best result's (the top result is 100), rather
   than a weighted score. It depends on rank position and the fusion constant, not on how
@@ -45,9 +46,11 @@ breaking 1.0.0 release that follows.
   the default fusion constant, 50 keeps results ranked about 32nd or better by every
   ranking and drops the weak tail. `discover_nvidia_content` now uses 30 (was 10). Callers
   that pass `min_relevance_score` explicitly should revisit the value.
-- Candidates that match no query term and have low semantic similarity are dropped
-  before ranking, and `min_relevance_score` then applies to the fused ranking. Queries
-  with only weak matches can return fewer results.
+- Candidates are dropped before ranking unless they have evidence of relevance: a keyword
+  (BM25) score within 25% of the best candidate's, or, when the extra is installed, a
+  semantic similarity of at least 0.5. `min_relevance_score` then applies to the fused
+  ranking. Queries with only weak matches can return fewer results. Both limits are
+  provisional starting values.
 - Duplicate results are removed before ranking instead of after the relevance cutoff, so a
   page returned by two overlapping domains (for example `ngc.nvidia.com` and
   `catalog.ngc.nvidia.com`) is no longer scored twice.

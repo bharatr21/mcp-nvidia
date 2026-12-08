@@ -14,7 +14,10 @@ def _fresh_model_state():
     embeddings._reset_for_tests()
 
 
-async def test_real_model_ranks_the_relevant_result_first():
+async def test_real_model_ranks_the_relevant_result_first(monkeypatch):
+    # A cold cache downloads the model; wait for it instead of falling back to BM25.
+    monkeypatch.setattr(embeddings, "LOAD_GRACE_SECONDS", 300.0)
+
     results = [
         {"title": "Slow-cooker chili recipe", "snippet": "Brown the beef, add beans and simmer for eight hours."},
         {"title": "CUDA unified memory", "snippet": "Allocate managed memory that migrates between CPU and GPU."},

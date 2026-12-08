@@ -101,8 +101,8 @@ def _get_tool_schemas() -> list[dict[str, Any]]:
                         "description": (
                             "Minimum relevance score (0-100). A result's score is its reciprocal-rank-fusion score "
                             "as a percentage of the best result's, so the top result is 100 and scores fall with "
-                            "rank position; results matching no query term and with low semantic similarity are "
-                            "removed first (default: 50)"
+                            "rank position. Before scoring, results that are not within 25% of the best keyword "
+                            "(BM25) score and have low semantic similarity are removed (default: 50)"
                         ),
                         "default": DEFAULT_MIN_RELEVANCE_SCORE,
                         "minimum": 0,

@@ -84,6 +84,18 @@ def test_floor_keeps_lexical_evidence_without_semantics():
     assert apply_evidence_floor([1.5, 0.0], similarities=None) == [0]
 
 
+def test_floor_drops_weak_keyword_matches_far_below_the_top_score():
+    assert apply_evidence_floor([4.0, 3.0, 2.9, 0.4], similarities=None) == [0, 1]
+
+
+def test_floor_keeps_a_weak_keyword_match_with_semantic_evidence():
+    assert apply_evidence_floor([4.0, 0.4], similarities=[0.3, 0.8], tau=0.5) == [0, 1]
+
+
+def test_floor_lexical_cutoff_is_inclusive_at_the_ratio():
+    assert apply_evidence_floor([4.0, 3.0], similarities=None, lexical_ratio=0.75) == [0, 1]
+
+
 def test_floor_keeps_semantic_evidence_without_lexical_match():
     assert apply_evidence_floor([0.0, 0.0], similarities=[0.9, 0.1], tau=0.5) == [0]
 

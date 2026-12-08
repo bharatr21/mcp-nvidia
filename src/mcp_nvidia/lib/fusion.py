@@ -17,6 +17,11 @@ RRF_K = 30
 # Provisional: a starting value, not yet measured against real result sets.
 EVIDENCE_FLOOR_TAU = 0.5
 
+# A candidate counts as a keyword match only if its lexical (BM25) score is within 25% of
+# the best candidate's, that is at least this fraction of the top score. Provisional: a
+# starting value until the similarity floor below is tuned on labeled queries.
+LEXICAL_GATE_RATIO = 0.75
+
 # Default `min_relevance_score`. A relevance score is a result's fused score as a percentage
 # of the best result's, so it depends on position and on k, not on how many candidates
 # survived. With k=30, 50 keeps a result ranked about 32nd or better by every signal and
@@ -70,19 +75,23 @@ def apply_evidence_floor(
     similarities: Sequence[float] | None,
     tau: float = EVIDENCE_FLOOR_TAU,
     query_has_terms: bool = True,
+    lexical_ratio: float = LEXICAL_GATE_RATIO,
 ) -> list[int]:
     """Indices of candidates with some evidence of relevance, in original order.
 
     Rank-derived scores are relative, so without this gate a query whose results are all
-    poor would still return most of them. A candidate is dropped only when it matches no
-    query term and (when semantics are available) its similarity is below tau.
+    poor would still return most of them. A candidate has lexical evidence when its
+    score is at least `lexical_ratio` of the top lexical score, and semantic evidence
+    when its similarity is at least tau. It is dropped when it has neither (without
+    semantics, only the lexical test applies).
     """
     if similarities is not None and len(similarities) != len(lexical_scores):
         raise ValueError("similarities must align with lexical_scores")
 
+    lexical_cutoff = lexical_ratio * max(lexical_scores, default=0.0)
     kept = []
     for index, lexical_score in enumerate(lexical_scores):
-        has_lexical_evidence = query_has_terms and lexical_score > 0
+        has_lexical_evidence = query_has_terms and lexical_score > 0 and lexical_score >= lexical_cutoff
         if similarities is None:
             # A query with no terms offers no lexical evidence to gate on, so nothing is dropped.
             keep = has_lexical_evidence or not query_has_terms

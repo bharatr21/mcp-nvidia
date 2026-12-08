@@ -44,7 +44,7 @@ async def test_duplicates_are_removed_before_scoring(monkeypatch):
 
 
 async def test_relevance_scores_are_fused_scores_relative_to_the_best_result():
-    results, _errors, _warnings, _timing = await _search()
+    results, _errors, _warnings, _timing = await _search(query="cuda")
 
     scores = [r["relevance_score"] for r in results]
     assert len(scores) > 1
@@ -53,8 +53,13 @@ async def test_relevance_scores_are_fused_scores_relative_to_the_best_result():
     assert all(0 < score <= 100 for score in scores)
 
 
-async def test_min_relevance_score_applies_to_the_fused_score():
-    everything, *_ = await _search()
+async def test_min_relevance_score_applies_to_the_fused_score(monkeypatch):
+    # Switch the keyword gate off so more than one result reaches the fused ranking.
+    real_floor = search.apply_evidence_floor
+    monkeypatch.setattr(search, "apply_evidence_floor", lambda *a, **k: real_floor(*a, **{**k, "lexical_ratio": 0.0}))
+
+    everything, *_ = await _search(query="cuda memory")
+    assert len(everything) > 1
     cutoff = everything[-1]["relevance_score"] + 1
 
     results, *_ = await search.search_all_domains(
@@ -179,3 +184,10 @@ async def test_search_tool_reports_semantic_failure_over_the_protocol():
     payload = result.structuredContent
     assert "SEMANTIC_RANKING_UNAVAILABLE" in [w["code"] for w in payload["warnings"]]
     assert payload["results"], "BM25 ranking should still return results"
+
+
+async def test_weak_keyword_matches_are_dropped_when_far_below_the_best_match():
+    results, *_ = await _search(query="cuda memory")
+
+    # "CUDA Toolkit Downloads" matches only one of the two terms, well under 75% of the best.
+    assert [r["url"] for r in results] == [MEMORY_GUIDE_URL]

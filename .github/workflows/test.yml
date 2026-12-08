@@ -77,7 +77,15 @@ jobs:
         source .venv/bin/activate
         uv pip install -e ".[test,embeddings]"
 
+    - name: Cache the embedding model
+      uses: actions/cache@v4
+      with:
+        path: ${{ github.workspace }}/.fastembed-cache
+        key: fastembed-bge-small-en-v1.5
+
     - name: Run ranking tests with the real model
+      env:
+        FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed-cache
       run: |
         source .venv/bin/activate
         pytest tests/test_embeddings_model.py tests/test_search_pipeline.py tests/test_embeddings.py -v --tb=short
